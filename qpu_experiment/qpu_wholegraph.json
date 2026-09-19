@@ -1,0 +1,128 @@
+[
+  {
+    "label": "Kings-1600",
+    "n": 1600,
+    "energy_qpu_best": -77516.1381774627,
+    "chain_break_at_best": 0.003,
+    "max_chain_break": 0.008,
+    "energy_qpu_mean": -75471.90667287413,
+    "energy_qpu_std": 653.6770133846574,
+    "full_embed_qubits": 3775,
+    "max_chain_len": 7,
+    "full_embed": "ok",
+    "n_calls_matched": 113,
+    "calls_done": 113,
+    "classical_energy": -81965.50328915611,
+    "num_reads": 1000,
+    "seed": 52,
+    "decomposed_energy_qpu": [
+      -81853.3104939683
+    ]
+  },
+  {
+    "label": "Kings-2025",
+    "n": 2025,
+    "energy_qpu_best": -100824.93803528909,
+    "chain_break_at_best": 0.003,
+    "max_chain_break": 0.007,
+    "energy_qpu_mean": -98586.38312903838,
+    "energy_qpu_std": 451.9823550641671,
+    "full_embed_qubits": 4125,
+    "max_chain_len": 6,
+    "full_embed": "ok",
+    "n_calls_matched": 71,
+    "calls_done": 71,
+    "classical_energy": -105711.43175360073,
+    "num_reads": 1000,
+    "seed": 52,
+    "decomposed_energy_qpu": [
+      -105547.97766496212
+    ]
+  },
+  {
+    "label": "Kings-625",
+    "n": 625,
+    "energy_qpu_best": -31313.793336557825,
+    "chain_break_at_best": 0.002,
+    "max_chain_break": 0.005,
+    "energy_qpu_mean": -30647.64392785366,
+    "energy_qpu_std": 140.9472661442799,
+    "full_embed_qubits": 1234,
+    "max_chain_len": 4,
+    "full_embed": "ok",
+    "n_calls_matched": 184,
+    "calls_done": 184,
+    "classical_energy": -32161.065351973353,
+    "num_reads": 1000,
+    "seed": 52,
+    "decomposed_energy_qpu": [
+      -32151.045077567964,
+      -32146.8125795747,
+      -32144.6647400577
+    ]
+  },
+  {
+    "label": "Kings-900",
+    "n": 900,
+    "energy_qpu_best": -43736.36166872362,
+    "chain_break_at_best": 0.002,
+    "max_chain_break": 0.005,
+    "energy_qpu_mean": -42965.898524188255,
+    "energy_qpu_std": 278.89681935843134,
+    "full_embed_qubits": 1750,
+    "max_chain_len": 4,
+    "full_embed": "ok",
+    "n_calls_matched": 184,
+    "calls_done": 184,
+    "classical_energy": -45822.94678912473,
+    "num_reads": 1000,
+    "seed": 52,
+    "decomposed_energy_qpu": [
+      -45681.828740440396
+    ]
+  },
+  {
+    "label": "Kings-1225",
+    "n": 1225,
+    "energy_qpu_best": -58969.40820903051,
+    "chain_break_at_best": 0.002,
+    "max_chain_break": 0.004,
+    "energy_qpu_mean": -58466.86210276694,
+    "energy_qpu_std": 228.98226425974062,
+    "full_embed_qubits": 2426,
+    "max_chain_len": 4,
+    "full_embed": "ok",
+    "n_calls_matched": 68,
+    "calls_done": 68,
+    "classical_energy": -61929.040235647255,
+    "num_reads": 1000,
+    "seed": 52,
+    "decomposed_energy_qpu": [
+      -61887.62376281344,
+      -61876.48441141462,
+      -61868.300372223006
+    ]
+  },
+  {
+    "label": "Kings-2500",
+    "n": 2500,
+    "energy_qpu_best": null,
+    "chain_break_at_best": null,
+    "max_chain_break": 0.0,
+    "energy_qpu_mean": null,
+    "energy_qpu_std": null,
+    "full_embed_qubits": null,
+    "max_chain_len": null,
+    "full_embed": "not found",
+    "n_calls_matched": null,
+    "calls_done": 0,
+    "classical_energy": -133139.12299075612,
+    "num_reads": 1000,
+    "seed": 52,
+    "decomposed_energy_qpu": [
+      -132850.22730605231,
+      -132793.8329289066,
+      -132811.91116075718
+    ]
+  }
+]

@@ -1,8 +1,0 @@
-# King's-graph experiment dependencies (Python 3.10+)
-#   pip install -r requirements.txt
-numpy
-scipy
-networkx>=3.2
-dimod>=0.12
-dwave-samplers>=1.7
-# (optional) only if using the real D-Wave hybrid sampler: dwave-system

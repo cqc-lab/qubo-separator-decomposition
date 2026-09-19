@@ -33,6 +33,8 @@ import warnings
 warnings.filterwarnings("ignore")
 import numpy as np  # noqa: E402
 
+import sys  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "core"))  # shared decomposition modules
 import calculateGraph as cg  # noqa: E402
 from calculateGraph import calculate, _make_piece_solver, _load_qubo_matrix  # noqa: E402
 from kingsGraph import build_kings_graph_qubo_uniform  # noqa: E402
@@ -40,6 +42,8 @@ from generateGraph import save_instance  # noqa: E402
 import atobe_qbsolv as aq  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+import generateGraph as _gg  # noqa: E402
+cg.GRAPH_DIR = _gg.GRAPH_DIR = os.path.join(HERE, "graph")  # instances are written next to this script
 
 B = 150               # paper subQUBO / hardware budget
 NUM_READS = 10

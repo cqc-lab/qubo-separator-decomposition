@@ -29,6 +29,8 @@ import warnings
 warnings.filterwarnings("ignore")
 import networkx as nx  # noqa: E402
 
+import sys  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "core"))  # shared decomposition modules
 import calculateGraph as cg  # noqa: E402
 from calculateGraph import calculate, _make_piece_solver, _load_qubo_matrix  # noqa: E402
 from generateRandomGraph_v2 import build_random_instance, graph_name  # noqa: E402
@@ -36,6 +38,8 @@ from generateGraph import save_instance  # noqa: E402
 import atobe_qbsolv as aq  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+import generateGraph as _gg  # noqa: E402
+cg.GRAPH_DIR = _gg.GRAPH_DIR = os.path.join(HERE, "graph")  # instances are written next to this script
 NUM_READS = 10
 POOL_RUNS = 20
 N_GOOD = 10

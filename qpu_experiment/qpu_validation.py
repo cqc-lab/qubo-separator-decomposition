@@ -53,6 +53,8 @@ try:
 except Exception:
     pass
 
+import sys  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "core"))  # shared decomposition modules
 import calculateGraph as cg
 from calculateGraph import (
     find_separator, collect_good_solutions_budgeted, select_fixed_by_budget,
@@ -63,6 +65,8 @@ from kingsGraph import build_kings_graph_qubo_uniform
 from generateGraph import save_instance
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+import generateGraph as _gg  # noqa: E402
+cg.GRAPH_DIR = _gg.GRAPH_DIR = os.path.join(HERE, "graph")  # instances are written next to this script
 cg.TESTRESULT_PATH = os.path.join(HERE, "graph", "Testresult_qpu.json")
 
 
@@ -239,6 +243,140 @@ def prepare_instance(label, Q, args, qpu, target_graph, target_adj, state):
 
 
 # --------------------------------------------------------------------------- #
+# Option A: whole-graph baseline on the QPU, resource-matched to the decomposition.
+# The full graph violates the per-call budget B (it is one big call), so -- like the
+# UNC reference -- we give it the SAME resource as our method: we anneal the full graph
+# the same number of times the decomposition issued QPU calls (n_calls), each with the
+# same num_reads, and keep the BEST energy (equal total anneal-reads). This makes the
+# quality comparison fair; the scale claim (2500 does not embed at all) is resource-free.
+# --------------------------------------------------------------------------- #
+def _embed_whole_graph(target_graph, Q, chain_prefactor, timeout, n_seeds=1):
+    """Embed the full QUBO, trying ALL n_seeds minorminer random seeds and KEEPING THE
+    BEST embedding (minimum max-chain-length). Selecting the best gives the whole-graph
+    baseline its fairest shot and makes the reported qubits/chain-length match the
+    embedding actually annealed (energy, qubits, and chain metrics all from one embedding).
+    A heuristic 'not found' is search-budget-bound. Returns
+    (emb, cs, qd, bqm, n_qubits, max_chain_len) or None."""
+    import dimod
+    import minorminer
+    from dwave.embedding.chain_strength import uniform_torque_compensation
+    m = Q.shape[0]
+    qd = _qubo_dict(Q)
+    bqm = dimod.BinaryQuadraticModel.from_qubo(qd)
+    src_edges = [(i, j) for (i, j) in qd if i != j]
+    best_emb = None
+    best_mcl = None                                    # best (smallest) max-chain-length so far
+    for rs in range(max(1, n_seeds)):
+        e = minorminer.find_embedding(src_edges, target_graph, random_seed=rs,
+                                      timeout=timeout, tries=2)
+        if e and len(e) >= m:
+            mcl = max(len(c) for c in e.values())
+            nq = sum(len(c) for c in e.values())
+            print("      [embed] seed %d: EMBEDS (%d qubits, max-chain %d)" % (rs, nq, mcl),
+                  flush=True)
+            if best_mcl is None or mcl < best_mcl:
+                best_emb, best_mcl = e, mcl
+        else:
+            print("      [embed] seed %d: no embedding" % rs, flush=True)
+    if best_emb is None:
+        return None                                   # whole graph does not fit -> no QPU time spent
+    emb = best_emb
+    cs = uniform_torque_compensation(bqm, emb, prefactor=chain_prefactor)
+    n_qubits = sum(len(c) for c in emb.values())
+    max_chain_len = max(len(c) for c in emb.values())
+    print("      [embed] BEST across %d seeds: %d qubits, max-chain %d"
+          % (max(1, n_seeds), n_qubits, max_chain_len), flush=True)
+    return emb, cs, qd, bqm, n_qubits, max_chain_len
+
+
+def _sample_embedded(qpu, target_qubo, emb, bqm, m, num_reads):
+    """One anneal of an already-embedded whole graph. Returns (x, max_chain_break, qpu_us)."""
+    from dwave.embedding import unembed_sampleset, chain_break_frequency
+    ss_phys = qpu.sample_qubo(target_qubo, num_reads=num_reads)
+    us = float(ss_phys.info.get("timing", {}).get("qpu_access_time", 0.0))
+    cbf = chain_break_frequency(ss_phys, emb)
+    max_cb = float(max(cbf.values())) if cbf else 0.0
+    ss_log = unembed_sampleset(ss_phys, emb, bqm)
+    best = ss_log.first.sample
+    x = np.array([int(best.get(i, 0)) for i in range(m)], dtype=int)
+    return x, max_cb, us
+
+
+def run_whole_graph(label, Q, args, qpu, target_graph, target_adj, state):
+    n = Q.shape[0]
+    print("\n" + "=" * 74)
+    print("WHOLE-GRAPH %s  |  n=%d" % (label, n))
+    print("=" * 74, flush=True)
+    row = dict(label=label, n=n, energy_qpu_best=None,
+               chain_break_at_best=None, max_chain_break=0.0,
+               energy_qpu_mean=None, energy_qpu_std=None,
+               full_embed_qubits=None, max_chain_len=None, full_embed="ok",
+               n_calls_matched=None, calls_done=0, classical_energy=None,
+               num_reads=args.num_reads, seed=args.seed)
+
+    if args.dry:                                       # dry: one classical whole-graph solve (plumbing check)
+        x, cb, _us = _solve_piece_classical(Q, args.num_reads)
+        row["energy_qpu_best"] = float(energy(Q, np.asarray(x, dtype=int)))
+        print("  [dry %s] whole-graph energy=%.1f (classical stand-in)"
+              % (label, row["energy_qpu_best"]), flush=True)
+        return row
+
+    # 1) embed the whole graph once (classical; no QPU time)
+    emb_info = _embed_whole_graph(target_graph, Q, args.chain_prefactor,
+                                  args.phase1_timeout, args.embed_seeds)
+    if emb_info is None:
+        print("  NO embedding found -> the whole graph does not fit; decomposition is required.")
+        row["full_embed"] = "not found"
+        return row
+    emb, cs, qd, bqm, n_qubits, max_chain_len = emb_info
+    row["full_embed_qubits"], row["max_chain_len"] = n_qubits, max_chain_len
+    print("  embedded: %d qubits, chain-len %d" % (n_qubits, max_chain_len), flush=True)
+
+    # 2) match the decomposition's QPU-call count (deterministic for the same seed; no QPU time)
+    _sep, _fixed, _Ec, stats = decompose_and_solve_classically(Q, args.B, seed=1000 + args.seed)
+    n_calls = int(stats["piece_solves"])
+    row["n_calls_matched"] = n_calls
+    row["classical_energy"] = float(_Ec)
+    print("  matching the decomposition's %d QPU calls (each %d reads); keeping best..."
+          % (n_calls, args.num_reads), flush=True)
+
+    # 3) anneal the whole graph n_calls times, keep the best (equal total anneal-reads)
+    from dwave.embedding import embed_qubo
+    target_qubo = embed_qubo(qd, emb, target_adj, chain_strength=cs)
+    best_E = float("inf")
+    best_cb = None          # chain-break of the SAME anneal that gave best_E (fair; not the worst over all calls)
+    all_E = []
+    for _c in range(n_calls):
+        if state["us"] > 0.8 * state["budget_us"]:
+            print("  [budget] 80%% of the QPU-time budget reached -> stopping at %d/%d calls."
+                  % (row["calls_done"], n_calls))
+            break
+        x, cb, us = _sample_embedded(qpu, target_qubo, emb, bqm, n, args.num_reads)
+        state["us"] += us
+        E = float(energy(Q, np.asarray(x, dtype=int)))
+        all_E.append(E)
+        row["max_chain_break"] = max(row["max_chain_break"], cb)   # kept for reference only
+        if E < best_E:
+            best_E = E
+            best_cb = cb                                           # B2: report the chain-break at the best sample
+        row["calls_done"] += 1
+    if all_E:
+        row["energy_qpu_best"] = best_E
+        row["chain_break_at_best"] = best_cb
+        row["energy_qpu_mean"] = float(np.mean(all_E))
+        row["energy_qpu_std"] = float(np.std(all_E))
+        print("  [QPU %s] best=%.1f (chain-break %.1f%% at that sample; worst %.1f%%) | "
+              "mean=%.1f std=%.1f over %d/%d calls | QPU time used=%.2fs"
+              % (label, best_E, 100 * best_cb, 100 * row["max_chain_break"],
+                 row["energy_qpu_mean"], row["energy_qpu_std"],
+                 row["calls_done"], n_calls, state["us"] / 1e6), flush=True)
+    else:
+        print("  [QPU %s] no anneals completed (budget exhausted before first call)." % label,
+              flush=True)
+    return row
+
+
+# --------------------------------------------------------------------------- #
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -266,9 +404,32 @@ def main():
                     help="continue from an existing qpu_results.json of the same config "
                          "(same --num-reads/--seed), topping up each size to --repeats; "
                          "reuses already-spent QPU results instead of recomputing them")
+    ap.add_argument("--whole-graph", action="store_true",
+                    help="Option A: anneal the FULL graph on the QPU (where it embeds) and "
+                         "compare against the existing decomposed results. Writes a SEPARATE "
+                         "file qpu_wholegraph.json and NEVER reruns or overwrites "
+                         "qpu_results.json (it is only read, for the comparison).")
+    ap.add_argument("--sizes", default=None,
+                    help="comma-separated grid side lengths L to run (e.g., 30,40,45); "
+                         "default is 25,35,50 = 625/1225/2500 variables.")
+    ap.add_argument("--embed-probe", action="store_true",
+                    help="classical only (0 QPU time): try hard to minor-embed the FULL graph "
+                         "for each --sizes across several minorminer random seeds, to locate "
+                         "the embedding ceiling (a heuristic 'not found' is search-budget-bound).")
+    ap.add_argument("--embed-seeds", type=int, default=6,
+                    help="number of minorminer random seeds to try in --embed-probe")
+    ap.add_argument("--decomp-embed-probe", action="store_true",
+                    help="classical only (0 QPU time): decompose each --sizes instance and "
+                         "minor-embed each piece on the REAL device exactly as the run does "
+                         "(seed 0, timeout 30), reporting the max physical qubits and chain "
+                         "length per call (the decomposition's single-call qubit demand).")
     args = ap.parse_args()
 
-    sizes = [("Kings-625", 25), ("Kings-1225", 35), ("Kings-2500", 50)]
+    if args.sizes:
+        sides = [int(s) for s in args.sizes.split(",")]
+        sizes = [("Kings-%d" % (L * L), L) for L in sides]
+    else:
+        sizes = [("Kings-625", 25), ("Kings-1225", 35), ("Kings-2500", 50)]
     if args.pilot:
         sizes = sizes[:1]
 
@@ -287,6 +448,125 @@ def main():
         target_adj = {q: set(target_graph.neighbors(q)) for q in target_graph.nodes}
 
     state = dict(us=0.0, max_cb=0.0, calls=0, budget_us=args.budget_seconds * 1e6)
+
+    # --- embedding-ceiling probe (classical, 0 QPU time): try several minorminer random
+    #     seeds to see whether the FULL graph embeds; 'not found' is search-budget-bound. ---
+    if args.embed_probe:
+        import minorminer
+        print("\n[embed-probe] full-graph embeddability (classical, 0 QPU time); "
+              "%d random seeds, %ds timeout each:" % (args.embed_seeds, args.phase1_timeout))
+        for label, side in sizes:
+            Q = build_Q_kings(side, args.seed)
+            n = Q.shape[0]
+            qd = _qubo_dict(Q)
+            src_edges = [(i, j) for (i, j) in qd if i != j]
+            found_q = None
+            for rs in range(args.embed_seeds):
+                emb = minorminer.find_embedding(src_edges, target_graph, random_seed=rs,
+                                                timeout=args.phase1_timeout, tries=2)
+                if emb and len(emb) >= n:
+                    found_q = sum(len(c) for c in emb.values())
+                    print("  %-11s n=%-5d: EMBEDS (minorminer seed %d, %d qubits)"
+                          % (label, n, rs, found_q), flush=True)
+                    break
+                print("  %-11s n=%-5d: seed %d -> no embedding" % (label, n, rs), flush=True)
+            if found_q is None:
+                print("  => %-11s n=%-5d: NOT FOUND across %d seeds (search-budget-bound)"
+                      % (label, n, args.embed_seeds), flush=True)
+        return
+
+    # --- decomposition per-piece embedding on the REAL device (classical, 0 QPU time).
+    #     Embeds each conditioned piece exactly as the run does (seed 0, timeout 30) and
+    #     reports the largest single-call qubit demand -- the honest decomposition cost
+    #     (we do NOT best-of-N our own pieces, so this is conservative for us). ---
+    if args.decomp_embed_probe:
+        import minorminer
+        from calculateGraph import find_separator
+        print("\n[decomp-embed-probe] per-piece embedding of the decomposition on the real "
+              "device (0 QPU time; seed 0, timeout 30, as in the run):")
+        for label, side in sizes:
+            Q = build_Q_kings(side, args.seed)
+            n = Q.shape[0]
+            Qu = np.triu(Q, 1)
+            sep, comps = find_separator(Q, args.B, seed=1000 + args.seed)
+            max_q = max_chain = worst_v = 0
+            for comp in comps:
+                comp = list(comp)
+                edges = [(i, j) for a, i in enumerate(comp) for j in comp[a + 1:]
+                         if Qu[min(i, j), max(i, j)] != 0.0]
+                if not edges:
+                    q, ch = len(comp), 1
+                else:
+                    emb = minorminer.find_embedding(edges, target_graph,
+                                                    random_seed=0, timeout=30)
+                    if not emb or len(emb) < len(comp):
+                        print("  %-11s piece |V|=%d FAILED to embed" % (label, len(comp)),
+                              flush=True)
+                        continue
+                    q = sum(len(c) for c in emb.values())
+                    ch = max(len(c) for c in emb.values())
+                if q > max_q:
+                    max_q, max_chain, worst_v = q, ch, len(comp)
+            print("  %-11s n=%-5d: %d pieces; max %d qubits/call (chain %d) on the largest "
+                  "embedded piece (|V|=%d)"
+                  % (label, n, len(comps), max_q, max_chain, worst_v), flush=True)
+        return
+
+    # --- Option A (whole-graph on the QPU): SEPARATE path. Reads qpu_results.json read-only
+    #     for the side-by-side comparison, writes qpu_wholegraph.json, and never runs or
+    #     overwrites the decomposed experiment. ---
+    if args.whole_graph:
+        out_wg = os.path.join(HERE, "qpu_wholegraph%s.json" % ("_dry" if args.dry else ""))
+        decomp = {}
+        dec_path = os.path.join(HERE, "qpu_results.json")
+        if os.path.exists(dec_path):
+            try:
+                for r in json.load(open(dec_path, encoding="utf-8")):
+                    decomp[r["label"]] = dict(decomposed_energy_qpu=r.get("energy_qpu"),
+                                              classical_energy=r.get("energy_classical"))
+                print("[whole-graph] loaded decomposed results for comparison (read-only).")
+            except Exception as e:
+                print("[whole-graph] could not read qpu_results.json (%s); comparison omitted." % e)
+        existing = {}
+        if args.resume and os.path.exists(out_wg):
+            try:
+                for r in json.load(open(out_wg, encoding="utf-8")):
+                    existing[r["label"]] = r
+                print("[whole-graph] resume: reusing already-done sizes -> %s"
+                      % ", ".join(existing.keys()))
+            except Exception as e:
+                print("[whole-graph] could not read %s (%s); not resuming." % (out_wg, e))
+        rows = []
+        for label, side in sizes:
+            if label in existing and existing[label].get("energy_qpu_best") is not None:
+                rows.append(existing[label])               # completed energy -> do NOT re-spend credit
+                # (rows with full_embed=="not found" are RETRIED, in case a longer search embeds them)
+                with open(out_wg, "w", encoding="utf-8") as f:
+                    json.dump(rows, f, indent=2)
+                continue
+            row = run_whole_graph(label, build_Q_kings(side, args.seed), args, qpu,
+                                  target_graph, target_adj, state)
+            if label in decomp:
+                row.update(decomp[label])
+            rows.append(row)
+            with open(out_wg, "w", encoding="utf-8") as f:
+                json.dump(rows, f, indent=2)                # incremental save
+        print("\n" + "#" * 74)
+        print("WHOLE-GRAPH SUMMARY  (QPU access time this run: %.2fs / budget %.0fs)"
+              % (state["us"] / 1e6, args.budget_seconds))
+        print("#" * 74)
+        for r in rows:
+            wg = ("%.1f" % r["energy_qpu_best"]) if r.get("energy_qpu_best") is not None \
+                 else r.get("full_embed", "-")
+            cl = ("%.1f" % r["classical_energy"]) if r.get("classical_energy") is not None else "-"
+            dec = r.get("decomposed_energy_qpu")
+            decm = ("%.1f" % np.mean(dec)) if dec else "-"
+            print("  %-12s n=%-5d | whole-graph=%s | decomp(classical)=%s | decomp(QPU)=%s | calls=%s"
+                  % (r["label"], r["n"], wg, cl, decm, r.get("n_calls_matched")))
+        print("\nsaved -> %s" % out_wg)
+        print("(qpu_results.json was NOT modified.)")
+        return
+
     out = os.path.join(HERE, "qpu_results%s.json" % ("_dry" if args.dry else ""))
 
     # --- resume: reuse already-computed reps from a previous run of the SAME config ---

@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+*/graph/
+*/results/
+*/results_smoke/
+*/results_ablation/
+*/results_sa/
+*_dry.json

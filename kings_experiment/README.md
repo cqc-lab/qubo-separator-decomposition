@@ -46,3 +46,25 @@ python run_ablation.py --seeds 52 53 --resume                           # one pr
 `results_ablation/`; the summarizers accept either a folder or a single NDJSON
 file. To parallelize across machines give each machine a disjoint `--seeds` list
 and concatenate the per-seed files afterwards.
+
+## Additional experiments on the same instances
+
+All use the instances, seeds and settings above (seeds 52–61).
+
+| File | Contents |
+|---|---|
+| `run_timing.py`, `summarize_timing.py`, `results_timing/` | Per-stage wall-clock breakdown (pool, separator, conditioning; baselines call-matched). `results_timing/CLEAN_BOUNDARY.txt` states which records were measured on an idle machine; the summary uses only those by default (`--all` for every record). |
+| `run_timematched.py`, `summarize_timematched.py`, `results_timematched/` | Wall-clock control (SA): LNS, qbsolv and Atobe are rerun with 1.5× the calls Sub used, which exceeds every measured Sub/baseline wall-clock ratio. `--factor 1.0` reproduces the call-matched energies exactly. |
+| `run_fixrule.py`, `summarize_fixrule.py`, `results_fixrule/` | Fixing-rule ablation (SA): the paper rule (most confident variables, majority value) against random choice, least-confident choice, and best-pool-solution values, on the same pool and separator. |
+| `check_pool_probe.py`, `pool_probe.ndjson` | Replays only the 4 probe restarts of the hybrid pool (see `benchmark_experiment/README.md`) on the King's instances (SA and Tabu) and the random-graph instances, and records their disagreement. Every instance stays below the 0.25 threshold, so the hybrid pool reduces to the restart pool on these experiments and the stored records are unchanged. |
+
+```bash
+python summarize_timing.py                       # per-stage timing table (clean records)
+python summarize_timematched.py                  # win/tie/loss against baselines with 1.5x calls
+python summarize_fixrule.py                      # fixing-rule ablation
+python check_pool_probe.py --kings --subsolvers sa tabu
+python check_pool_probe.py --random              # needs ../random_experiment/graph (written by run_random.py)
+```
+
+`run_timing.py` must run alone on an otherwise idle machine. The stored timings
+were measured on an Intel Core i5-8500 (6 cores, 16 GB RAM, Windows 10).

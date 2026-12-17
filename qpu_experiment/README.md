@@ -63,3 +63,37 @@ QPU-conditioned result (mean over repeats) / whole-graph anneal.
 | 1600 | -80766.7 | -81965.5 | -81853.3 | -77516.1 |
 | 2025 | -103830.5 | -105711.4 | -105548.0 | -100824.9 |
 | 2500 | -131283.4 | -133139.1 | -132818.7 | no embedding found |
+
+## Size-limited hybrid baselines under the same QPU budget
+
+`qpu_hybrid_baseline.py` gives two budgeted baselines exactly the resources of the
+decomposition run: the same classical pool (identical seeds, hence the same best
+pooled solution as starting point) and the same number of QPU calls of at most
+`B` variables with the same `num_reads`.
+
+| Baseline | Use of the QPU calls |
+|---|---|
+| `lns` | random-block local search from the pool best; a block is re-solved on the QPU with the rest clamped and accepted if the energy improves |
+| `qbsolv` | qbsolv-style impact-ordered blocks from the pool best, with perturbation when a full pass stalls |
+
+`qpu_multi_instance.py` repeats the 2500-variable comparison (decomposition
+against `qbsolv`, and `lns` on seed 52) on four further instances (seeds 53–56,
+one run each) under a hard cap on the total QPU access time, kept in a persistent
+ledger across invocations.
+
+| File | Contents |
+|---|---|
+| `qpu_hybrid_baseline.py`, `qpu_hybrid.json` | Hybrid baselines on the seed-52 instances. |
+| `qpu_multi_instance.py`, `qpu_multi.json` | Decomposition and baselines on seeds 53–56 at 2500 variables, and `lns` on seed 52. |
+
+```bash
+python qpu_hybrid_baseline.py --dry                 # classical stand-in for the QPU, 0 QPU time: validates call counts
+python qpu_hybrid_baseline.py --max-seconds 95      # real run with a hard stop
+python qpu_multi_instance.py --validate             # 0 QPU time: reproduces the seed-52 decomposition
+python qpu_multi_instance.py --dry                  # 0 QPU time: exact call counts per instance
+python qpu_multi_instance.py --cap-seconds 140      # real run
+```
+
+In the JSON files `energy_start_pool` is the best pooled solution, `energy_final`
+the result after the QPU calls, and `classical_conditioning` the decomposition's
+conditioning step run with the classical Tabu sub-solver on the same instance.

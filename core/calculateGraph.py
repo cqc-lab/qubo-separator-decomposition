@@ -528,7 +528,8 @@ def _random_blocks(n, budget, rng):
 
 def collect_good_solutions_budgeted(Q, budget, solve_piece, pool_runs=20,
                                     n_good=10, sweeps=5, seed=0,
-                                    max_calls=None, verbose=False):
+                                    max_calls=None, verbose=False,
+                                    after_restart=None):
     """
     [v7.1] Budget-respecting good-solution pool collection (block coordinate descent / LNS).
 
@@ -608,6 +609,11 @@ def collect_good_solutions_budgeted(Q, budget, solve_piece, pool_runs=20,
         # Incremental accumulation (E += Δ) can pile up floating-point error after thousands of steps,
         # so recompute once by definition at the end of each restart to correct it.
         sols.append((energy(Q, x), x))
+        # [v9] optional hook after every restart: after_restart(k, sols, calls) -> True
+        # stops the restarts early (used by the hybrid pool to probe the agreement).
+        # With the default None the loop is exactly the original one.
+        if after_restart is not None and after_restart(len(sols), sols, calls):
+            break
 
     t_pool = time.perf_counter() - t0
     if not sols:
@@ -626,6 +632,117 @@ def collect_good_solutions_budgeted(Q, budget, solve_piece, pool_runs=20,
     return good_xs, good_Es, t_pool, solver_name, calls
 
 
+def pool_disagreement(xs):
+    """[v9] Mean pairwise normalised Hamming distance of the solutions xs, each pair
+    counted modulo a global complement (min(d, 1 - d)), so that two solutions that
+    are bitwise complements of each other (equivalent in a spin-flip-symmetric
+    problem) count as agreeing. 0 = identical, 0.5 = unrelated."""
+    X = [np.asarray(x, dtype=int) for x in xs]
+    ds = []
+    for i in range(len(X)):
+        for j in range(i + 1, len(X)):
+            d = float((X[i] != X[j]).mean())
+            ds.append(min(d, 1.0 - d))
+    return float(np.mean(ds)) if ds else 0.0
+
+
+def trajectory_pool(Q, budget, solve_piece, x_start, call_cap, n_good, rng):
+    """[v9] Pool built along ONE search trajectory started at x_start.
+
+    Each pass orders the variables by decreasing |local field|, cuts that order into
+    blocks of <= budget variables and re-solves every block with the rest clamped
+    (accepted on improvement) - the block choice of qbsolv. When a full pass brings
+    no improvement the current solution is a local optimum of that move: it is
+    recorded as a pool member and budget // 4 random variables are flipped before
+    the search continues. The distinct recorded optima, best first, form the pool.
+    Members therefore share one basin, so the per-variable vote over them is
+    informative even when independent restarts would end in unrelated optima.
+
+    Returns (good_xs, good_Es, calls)."""
+    n = Q.shape[0]
+    Qu = np.triu(Q, 1)
+    dg = np.diag(Q).copy()
+    x = np.array(x_start, dtype=int).copy()
+    cur = energy(Q, x)
+    sols = {x.tobytes(): (cur, x.copy())}
+    calls = 0
+    while calls < call_cap:
+        xf = x.astype(float)
+        field = dg + Qu @ xf + xf @ Qu
+        order = np.argsort(-np.abs(field))
+        improved = False
+        for s0 in range(0, n, budget):
+            if calls >= call_cap:
+                break
+            block = np.sort(order[s0:s0 + budget])
+            Qb, blk = clamp_subproblem(Q, block, x, Qu=Qu, dg=dg)
+            _, xb = solve_piece(Qb)
+            calls += 1
+            cand = x.copy()
+            cand[blk] = xb
+            e = energy(Q, cand)
+            if e < cur - 1e-12:
+                x, cur, improved = cand, e, True
+        if not improved:
+            sols.setdefault(x.tobytes(), (cur, x.copy()))
+            flip = rng.choice(n, size=max(1, min(budget // 4, n)), replace=False)
+            x = x.copy()
+            x[flip] ^= 1
+            cur = energy(Q, x)
+    sols.setdefault(x.tobytes(), (cur, x.copy()))
+    good = sorted(sols.values(), key=lambda t: t[0])[:n_good]
+    return [g[1] for g in good], [g[0] for g in good], calls
+
+
+def collect_good_solutions_hybrid(Q, budget, solve_piece, pool_runs=20, n_good=10,
+                                  sweeps=5, seed=0, probe_runs=4, agree_thresh=0.25,
+                                  verbose=False):
+    """[v9] Restart pool with an agreement probe; trajectory pool when restarts disagree.
+
+    The restart pool (collect_good_solutions_budgeted) is started as usual. After
+    probe_runs restarts the mean pairwise disagreement of those restarts is measured
+    (pool_disagreement, no sampler call):
+
+      disagreement <= agree_thresh : the remaining restarts run unchanged, so the
+          result is bit-identical to collect_good_solutions_budgeted;
+      disagreement >  agree_thresh : independent restarts end in unrelated optima and
+          their vote would be noise. The restarts stop, and the rest of the pool's
+          call budget (pool_runs x sweeps x number of blocks, minus the calls already
+          spent) goes to trajectory_pool, started from the best probe restart.
+
+    Returns (good_xs, good_Es, t_pool, solver_name, n_calls, info) with
+    info = dict(kind='restart'|'trajectory', disagreement, probe_runs, agree_thresh)."""
+    info = dict(kind="restart", disagreement=None, probe_runs=probe_runs,
+                agree_thresh=agree_thresh)
+
+    def hook(k, sols, _calls):
+        if k == probe_runs:
+            info["disagreement"] = pool_disagreement([x for _, x in sols])
+            if info["disagreement"] > agree_thresh:
+                info["kind"] = "trajectory"
+                return True
+        return False
+
+    good_xs, good_Es, t_pool, name, calls = collect_good_solutions_budgeted(
+        Q, budget=budget, solve_piece=solve_piece, pool_runs=pool_runs, n_good=n_good,
+        sweeps=sweeps, seed=seed, verbose=verbose, after_restart=hook)
+    if info["kind"] == "restart":
+        return good_xs, good_Es, t_pool, name, calls, info
+
+    n = Q.shape[0]
+    b = max(1, min(int(budget), n))
+    cap = pool_runs * sweeps * int(np.ceil(n / b)) - calls
+    t0 = time.perf_counter()
+    rng = np.random.default_rng([int(seed), 9])
+    xs, Es, tcalls = trajectory_pool(Q, b, solve_piece, good_xs[0], cap, n_good, rng)
+    t_pool += time.perf_counter() - t0
+    if verbose:
+        _dprint(f"  [pool/hybrid] restarts disagree ({info['disagreement']:.3f} > "
+                f"{agree_thresh}) → trajectory pool, {tcalls} more calls, "
+                f"energy [{Es[0]:.4f} ~ {Es[-1]:.4f}]")
+    return xs, Es, t_pool, f"TrajectoryPool(B={b})", calls + tcalls, info
+
+
 def separator_value_frequencies(sep, good_xs):
     """For each separator variable v, the fraction of the good-solution pool in which x_v=1."""
     n_pool = len(good_xs)
@@ -633,7 +750,7 @@ def separator_value_frequencies(sep, good_xs):
 
 
 def select_fixed_by_budget(Q, sep, good_xs, max_free=12, max_calls=None,
-                           enforce_calls=False, verbose=False):
+                           enforce_calls=False, verbose=False, tie_rule="index"):
     """
     [v7 fixing policy — fixed-search-amount version]
 
@@ -663,6 +780,16 @@ def select_fixed_by_budget(Q, sep, good_xs, max_free=12, max_calls=None,
       False** — because if additional fixing occurs, the search amount varies per graph
       and the comparison purpose breaks.
 
+    tie_rule: how variables of EQUAL confidence are ordered when the group straddles
+      the fixed/free cut-off.
+        "index"  (default, the rule of all restart-pool experiments) - by node number.
+        "spread" [v9, used with the trajectory pool] - the free slots inside the tied
+                 group go to the variables that add the fewest sub-solver calls, i.e.
+                 free variables are spread over different pieces instead of piling up
+                 around one. A trajectory pool is close to unanimous, so large tied
+                 groups are the rule there, and node order would put all free
+                 variables in one corner of the separator.
+
     Returns: (fixed, free, freq, n_budget, n_calls)
       n_budget : number fixed by the count rule
       n_calls  : number additionally fixed by the safety mechanism (always 0 in the default policy)
@@ -686,6 +813,30 @@ def select_fixed_by_budget(Q, sep, good_xs, max_free=12, max_calls=None,
 
     # set the free variables to exactly min(s, max_free)
     n_budget = max(0, len(sep) - max_free)
+    if tie_rule not in ("index", "spread"):
+        raise ValueError(f"tie_rule must be 'index' or 'spread': {tie_rule!r}")
+    if tie_rule == "spread" and 0 < n_budget < len(order):
+        conf = {v: max(freq[v], 1.0 - freq[v]) for v in sep}
+        c = conf[order[n_budget - 1]]
+        if abs(conf[order[n_budget]] - c) < 1e-12:           # a tie straddles the cut-off
+            a = next(i for i, v in enumerate(order) if abs(conf[v] - c) < 1e-12)
+            b = max(i for i, v in enumerate(order) if abs(conf[v] - c) < 1e-12) + 1
+            group = order[a:b]
+            n_free_in_group = b - n_budget
+            comps_of = {v: [k for k, adj in enumerate(comp_adj) if v in adj] for v in group}
+            cnt = [0] * len(comp_adj)                       # free variables next to each piece
+            for v in order[b:]:
+                for k, adj in enumerate(comp_adj):
+                    if v in adj:
+                        cnt[k] += 1
+            freed, cand = [], list(group)
+            for _ in range(n_free_in_group):
+                best = min(cand, key=lambda v: (sum(2 ** cnt[k] for k in comps_of[v]), v))
+                cand.remove(best)
+                freed.append(best)
+                for k in comps_of[best]:
+                    cnt[k] += 1
+            order = order[:a] + sorted(cand) + freed + order[b:]
     fixed = {v: value_of(v) for v in order[:n_budget]}
     free = [v for v in sep if v not in fixed]
     if verbose:
@@ -1068,7 +1219,8 @@ def calculate(graph_name: str, usingSimulator: bool = True, num_reads: int = 10,
               pool_mode: str = "full", pool_budget: int = None,
               pool_sweeps: int = 5, lns_baseline: bool = False,
               unconstrained_baseline: bool = False,
-              seed: int = None):
+              seed: int = None,
+              pool_best_safeguard: bool = True):
     """
     Read the files in the graph/{graph_name}/ folder (outputs of
     generateGraph.save_instance), run the Full (best of the good-solution pool) vs
@@ -1102,6 +1254,11 @@ def calculate(graph_name: str, usingSimulator: bool = True, num_reads: int = 10,
                       "budgeted" — budget-respecting. Uses block coordinate descent (LNS)
                                    that submits only up to pool_budget variables to the
                                    sampler at a time. Paper experiments should use this.
+                      "hybrid"   — [v9] budget-respecting like "budgeted", but after 4
+                                   restarts it measures how much they agree; if they
+                                   agree it continues exactly as "budgeted", otherwise
+                                   it switches to a trajectory pool (see
+                                   collect_good_solutions_hybrid).
       pool_budget   : [v7.1] number of logical variables solvable at once (hardware budget).
                       If None, uses max_block_size — the same value as conditioning's piece
                       upper bound, so both methods are subject to exactly the same constraint.
@@ -1118,6 +1275,12 @@ def calculate(graph_name: str, usingSimulator: bool = True, num_reads: int = 10,
                         running the same instance multiple times independently (paper-style
                         trials), giving a different seed per trial makes them different (but
                         reproducible) runs (#3).
+      pool_best_safeguard : [v9] If True (default), Sub returns the better of the
+                        conditioning result and the pool's best solution. The pool is
+                        part of Sub and its calls are already counted, so this costs no
+                        extra sampler call. The raw conditioning energy is still
+                        reported as stats['sub_energy_cond'], and stats['safeguard_used']
+                        says whether the pool best was returned.
     """
     folder = os.path.join(GRAPH_DIR, graph_name)
 
@@ -1177,9 +1340,22 @@ def calculate(graph_name: str, usingSimulator: bool = True, num_reads: int = 10,
     #   - value frequencies of the good solutions → used to fix separator variables
     # v7.1: pool_mode chooses "whether the budget is respected". "full" solves all n
     #       variables at once and violates the hardware assumption, so use it only as a reference upper bound.
-    if pool_mode not in ("full", "budgeted"):
-        raise ValueError(f"pool_mode must be 'full' or 'budgeted': {pool_mode!r}")
-    if pool_mode == "budgeted":
+    if pool_mode not in ("full", "budgeted", "hybrid"):
+        raise ValueError(f"pool_mode must be 'full', 'budgeted' or 'hybrid': {pool_mode!r}")
+    # [v9] 'hybrid' respects the budget exactly like 'budgeted'; it only decides, after a
+    # few restarts, whether to continue the restarts or to switch to a trajectory pool.
+    budgeted_pool = pool_mode in ("budgeted", "hybrid")
+    pool_extra = dict(kind="restart", disagreement=None)
+    if pool_mode == "hybrid":
+        pool_times = []
+        pool_piece_solver = _make_piece_solver(usingSimulator, num_reads, tabu,
+                                               pool_times, base_seed=sampler_base(1))
+        (good_xs, good_Es, t_full, pool_solver, pool_calls,
+         pool_extra) = collect_good_solutions_hybrid(
+            Q, budget=budget, solve_piece=pool_piece_solver,
+            pool_runs=pool_runs, n_good=n_good, sweeps=pool_sweeps,
+            seed=seed, verbose=isDebug)
+    elif pool_mode == "budgeted":
         pool_times = []
         pool_piece_solver = _make_piece_solver(usingSimulator, num_reads, tabu,
                                                pool_times, base_seed=sampler_base(1))
@@ -1232,9 +1408,12 @@ def calculate(graph_name: str, usingSimulator: bool = True, num_reads: int = 10,
                  if force_fix else max_calls)
     _dprint(f"  [measured] one piece solve {t_probe * 1000:.1f}ms (largest piece {len(big)} nodes)")
 
+    # [v9] ties are spread over pieces only with a trajectory pool; the restart pool keeps
+    # the node-order rule of all earlier experiments.
+    tie_rule = "spread" if pool_extra["kind"] == "trajectory" else "index"
     fixed, free_vars, freq, n_budget, n_calls_fixed = select_fixed_by_budget(
         Q, sep, good_xs, max_free=max_free, max_calls=eff_calls,
-        enforce_calls=force_fix, verbose=isDebug)
+        enforce_calls=force_fix, verbose=isDebug, tie_rule=tie_rule)
     if not fixed:
         _dprint(f"  [fixing] s={len(sep)} ≤ limit {max_free} → "
               f"0 fixed, {len(free_vars)} free (2^{len(free_vars)} full comparison)")
@@ -1273,6 +1452,19 @@ def calculate(graph_name: str, usingSimulator: bool = True, num_reads: int = 10,
     probe_calls = 1
     sub_calls_total = stats['piece_solves'] + (pool_calls or 0) + probe_calls
     assert abs(energy(Q, x_cond) - E_cond) < 1e-6      # verify the recomputed energy of the restored solution matches
+
+    # ── [3a] v9: pool-best safeguard ───────────────────────────────
+    # The fixed separator values come from a vote over the pool. When the vote is
+    # uninformative (pool members disagree), conditioning can end below the best pool
+    # member. That member is already paid for (the pool's calls are part of Sub's
+    # call count), so Sub returns whichever of the two is better. No extra calls.
+    E_cond_raw = E_cond
+    safeguard_used = False
+    if pool_best_safeguard and f_full < E_cond - 1e-9:
+        E_cond, x_cond = f_full, np.asarray(good_xs[0]).copy()
+        safeguard_used = True
+        _dprint(f"  [safeguard] conditioning {E_cond_raw:.4f} is worse than the pool best "
+                f"{f_full:.4f} → returning the pool best")
 
     # ── [3b] on separator mismatch: re-run with the ground-truth (planted) separator ──
     # If the computed separator differs from the ground truth, also record the result when
@@ -1359,7 +1551,7 @@ def calculate(graph_name: str, usingSimulator: bool = True, num_reads: int = 10,
         print(f"\n{SEP}")
         print(f"  {'':38} {'energy':>14}   {'run time':>10}")
         print(f"  {THIN}")
-        full_tag = ("[Full (pool best, budget-respecting)]" if pool_mode == "budgeted"
+        full_tag = ("[Full (pool best, budget-respecting)]" if budgeted_pool
                     else "[Full (pool best, budget-violating)]")
         print(f"  {full_tag:<38} {f_full:>14.4f}   {t_full:>8.2f}s"
               + (f" ({pool_calls} calls)" if pool_calls is not None else ""))
@@ -1401,7 +1593,7 @@ def calculate(graph_name: str, usingSimulator: bool = True, num_reads: int = 10,
                 "pool_calls": pool_calls,
                 "sub_calls_total": sub_calls_total,
                 "t_pool": t_full, "t_sep": t_sep, "t_cond": t_cond,
-                "budget_respected": pool_mode == "budgeted"}
+                "budget_respected": budgeted_pool}
     _write_result_txt(folder, graph_name, sampler_str, verdict,
                       f_full, t_full, tmin_full,
                       E_cond, sep, planted, cmp, stats, t_sep, t_sub_total,
@@ -1421,7 +1613,7 @@ def calculate(graph_name: str, usingSimulator: bool = True, num_reads: int = 10,
     #   - wall        : the whole Python wall-clock (may include preprocessing, saving, comparison baseline).
     #   Sub's sampler-only = the sum of pool + probe + conditioning sampler times.
     #   LNS is a separate run, so LNS's sampler-only/wall are kept separately.
-    sampler_time_pool = sum(pool_times) if pool_mode == "budgeted" else None
+    sampler_time_pool = sum(pool_times) if budgeted_pool else None
     sampler_time_probe = sum(probe_times)
     sampler_time_cond = sum(piece_times)
     sampler_time_sub = (sampler_time_pool or 0) + sampler_time_probe + sampler_time_cond
@@ -1438,6 +1630,11 @@ def calculate(graph_name: str, usingSimulator: bool = True, num_reads: int = 10,
                  # expose the Sub energy in the returned stats
                  # (also written to result.txt / the JSON files)
                  sub_energy=E_cond,
+                 # [v9] raw conditioning energy (before the pool-best safeguard)
+                 sub_energy_cond=E_cond_raw, safeguard_used=safeguard_used,
+                 # [v9] which pool was used (hybrid mode) and how the probe restarts agreed
+                 pool_kind=pool_extra["kind"],
+                 pool_disagreement=pool_extra["disagreement"], tie_rule=tie_rule,
                  # [v8] record the seed (#3)
                  seed=seed, seed_overridden=_seed_given,
                  # [v8] wall-clock decomposition (#5)

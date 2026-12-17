@@ -1,0 +1,4 @@
+Records of run_timing.py written before 2026-12-11 17:41 were measured on an idle machine: the first 29 lines of results_timing_run.log (seeds 52-55 complete, seed 56 up to 35x35 tabu).
+From 17:41 on, other single-core jobs (separator screening, benchmark runs) shared the CPU; SA timings after that point should be re-measured on an idle machine before being reported.
+From about 23:40 on 2026-12-11, CPU-bound jobs of other projects (not part of this experiment) were also running on the machine, so seed 60-61 records are slowed further.
+Clean subset used by summarize_timing.py (default): seeds 52-55 all sizes, seed 56 sides 25 and 35. Tabu wall time is timeout-dominated and little affected by light sharing, but the last record (seed 61, 50x50 tabu: pool 638 s against about 375 s clean) shows that heavy load slows Tabu too; re-measure seeds 60-61 for both sub-solvers.

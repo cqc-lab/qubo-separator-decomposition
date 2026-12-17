@@ -6,3 +6,6 @@ __pycache__/
 */results_ablation/
 */results_sa/
 *_dry.json
+!benchmark_experiment/results/
+*/instances/
+Testresult*.json

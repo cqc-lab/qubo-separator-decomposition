@@ -50,7 +50,9 @@ def wilcox_p(sub, base):
 
 
 def main():
-    path = sys.argv[1] if len(sys.argv) > 1 else "results"
+    args = [a for a in sys.argv[1:] if a != "--raw"]
+    raw = "--raw" in sys.argv[1:]   # --raw: conditioning result without the pool-best safeguard
+    path = args[0] if args else "results"
     recs = [r for r in load(path) if r.get("ok", True)]
     if not recs:
         print("no (ok) records found in %s" % path)
@@ -63,6 +65,8 @@ def main():
     print("Random-graph degree sweep  (n=%s, ratio=%s, budget=%s; lower energy better)"
           % (n, ratio, recs[0].get("budget")))
     print("cell = Sub win/n (+improvement%%, Wilcoxon p);  sep/n = mean separator fraction")
+    print("Sub = %s" % ("raw conditioning result (--raw)" if raw
+                        else "min(conditioning, pool best)  [pool-best safeguard]"))
     print("=" * 108)
     for sub in subs:
         print("\n--- subsolver: %s ---" % sub)
@@ -74,7 +78,10 @@ def main():
             if not g:
                 continue
             m = len(g)
-            subE = [r["Sub"] for r in g]
+            # Sub returns the better of the conditioning result and the pool best
+            # (pool-best safeguard, zero extra calls); old records store both.
+            subE = [r["Sub"] if raw or r.get("Full") is None else min(r["Sub"], r["Full"])
+                    for r in g]
             sepfrac = statistics.mean((r["sep"] or 0) / r["n"] for r in g)
             cells = []
             for b in BASELINES:

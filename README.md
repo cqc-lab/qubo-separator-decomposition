@@ -16,14 +16,19 @@ per-call variable budget `B`.
 | `core/` | The decomposition and all baselines (shared by every experiment). |
 | `kings_experiment/` | Table I (King's-graph head-to-head, SA + Tabu) and Table II (`r_max` ablation). |
 | `random_experiment/` | Table III (random-graph degree sweep). |
-| `qpu_experiment/` | Table IV (D-Wave Advantage QPU: decomposition vs. whole-graph annealing). |
+| `qpu_experiment/` | Table IV (D-Wave Advantage QPU: decomposition vs. whole-graph annealing), size-limited hybrid baselines under the same QPU budget, and further 2500-variable instances. |
+| `benchmark_experiment/` | Public benchmark instances (G-set MaxCut, DIMACS 3D torus) and coefficient variants; restart pool and hybrid pool. |
+
+`kings_experiment/` additionally holds the per-stage timing breakdown, the
+wall-clock control, the fixing-rule ablation and the pool-agreement probe (see its
+README).
 
 ### `core/`
 
 | File | Role |
 |---|---|
 | `multilevelSeparator.py` | Multilevel vertex separator (coarsening, initial separator, uncoarsening + refinement). |
-| `calculateGraph.py` | The proposed pipeline: budgeted pool → separator → frequency fixing → conditioning; plus the call-matched LNS and wall-clock-matched UNC baselines. |
+| `calculateGraph.py` | The proposed pipeline: budgeted pool (restart pool, or `pool_mode="hybrid"`: restart pool with an agreement probe and a trajectory pool when restarts disagree) → separator → frequency fixing → conditioning → pool-best safeguard; plus the call-matched LNS and wall-clock-matched UNC baselines. |
 | `atobe_qbsolv.py` | The qbsolv-style and Atobe et al. (MWSCAS 2024) baselines, call-matched. |
 | `kingsGraph.py`, `generateRandomGraph_v2.py`, `generateGraph.py` | Seeded instance generators (King's grids, connected random graphs) and instance I/O. |
 
@@ -50,5 +55,11 @@ paper are included, so every table can be re-derived without re-running.
 | IV | `qpu_experiment/qpu_results.json`, `qpu_experiment/qpu_wholegraph.json` (see that folder's README) | `cd qpu_experiment && python qpu_validation.py ...` (needs QPU access) |
 
 Every run is seeded (instance seed + algorithm seed derived from it), so a re-run
-reproduces the stored records exactly on the same software versions
-(Python 3.14, NumPy 2.4, dwave-samplers 1.7 were used for the paper).
+reproduces the stored records exactly on the same software versions. The
+experiments added after the first version (timing, wall-clock control, fixing-rule
+ablation, public benchmarks, hybrid pool) were run with Python 3.10.5, NumPy 2.2.6
+and dwave-samplers 1.8.0. With these versions a re-run of the King's benchmark
+(`kings_experiment/results_timing/`) reproduced all 30 SA records of Table I exactly
+(Sub, LNS, qbsolv and Atobe energies). The Tabu sub-solver stops on a time limit, so
+its results depend on machine load: in the same re-run, part of which shared the CPU
+with other jobs, 26 of the 30 Tabu Sub energies were identical.

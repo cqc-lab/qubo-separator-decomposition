@@ -1,0 +1,11 @@
+instance regeneration matches stored KP25S52 file: True
+side 50 seed 52 calls 1778 | CB-LNS -133453.5 | Sub -133139.1 (CB-Sub -314.4) | Atobe -132739.2 qbsolv -132625.2 LNS -131992.7 UNC -133448.4 | 43s
+side 50 seed 53 calls 1807 | CB-LNS -130387.9 | Sub -130077.6 (CB-Sub -310.3) | Atobe -129895.6 qbsolv -129045.7 LNS -128837.6 UNC -130379.7 | 43s
+side 50 seed 54 calls 1824 | CB-LNS -137338.0 | Sub -137270.7 (CB-Sub -67.2) | Atobe -136408.0 qbsolv -136277.8 LNS -136057.5 UNC -137332.3 | 43s
+side 50 seed 55 calls 1774 | CB-LNS -127590.4 | Sub -127271.1 (CB-Sub -319.2) | Atobe -126928.1 qbsolv -125671.7 LNS -126006.4 UNC -127553.8 | 41s
+side 50 seed 56 calls 1801 | CB-LNS -129016.7 | Sub -128507.6 (CB-Sub -509.1) | Atobe -127984.3 qbsolv -127430.6 LNS -127344.3 UNC -128957.6 | 44s
+side 50 seed 57 calls 1793 | CB-LNS -129156.6 | Sub -128773.3 (CB-Sub -383.2) | Atobe -128263.3 qbsolv -127402.8 LNS -127146.1 UNC -129123.7 | 42s
+side 50 seed 58 calls 1785 | CB-LNS -133017.0 | Sub -132838.5 (CB-Sub -178.5) | Atobe -132215.2 qbsolv -132023.2 LNS -131342.4 UNC -133001.0 | 43s
+side 50 seed 59 calls 1847 | CB-LNS -127681.3 | Sub -126958.7 (CB-Sub -722.6) | Atobe -126559.7 qbsolv -126432.3 LNS -126028.4 UNC -127658.7 | 53s
+side 50 seed 60 calls 1768 | CB-LNS -129965.8 | Sub -129561.4 (CB-Sub -404.4) | Atobe -129128.1 qbsolv -129485.7 LNS -128356.9 UNC -129934.4 | 42s
+side 50 seed 61 calls 1878 | CB-LNS -131404.5 | Sub -130979.6 (CB-Sub -424.9) | Atobe -130426.1 qbsolv -130469.5 LNS -129881.1 UNC -131384.9 | 51s

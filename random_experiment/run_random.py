@@ -78,10 +78,10 @@ def run_one(n, degree, ratio, seed, tabu):
             sp = _make_piece_solver(True, NUM_READS, tabu, [],
                                     base_seed=algo_seed * 100000 + 80000)
             e_qb, _ = aq.qbsolv_solve(Q, budget, sp, tc, seed=algo_seed)
-        # multi-instance method [6] is NOT reproduced here: a faithful [6] reproduction
-        # cannot be pinned down without the authors' code (our attempts either never
-        # collapse or collapse too early vs the paper's curve). [6]'s known scale-collapse
-        # is cited from Atobe et al. instead; the head-to-head uses LNS / qbsolv / UNC.
+        # Atobe et al.'s multiple-solution-instances method (IEEE Trans Comput 2022) is NOT
+        # reproduced here: a faithful reproduction cannot be pinned down without the
+        # authors' code, so its known scale-collapse is cited instead; the head-to-head
+        # uses LNS / qbsolv / UNC.
         base.update(Sub=stats["sub_energy"], Full=stats["f_full"], LNS=stats["E_lns"],
                     UNC=stats["E_unc"], qbsolv=e_qb, sep=stats.get("s"),
                     sub_calls=tc, ok=True)

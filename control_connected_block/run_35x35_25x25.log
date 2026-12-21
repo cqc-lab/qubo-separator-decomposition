@@ -1,0 +1,21 @@
+instance regeneration matches stored KP25S52 file: True
+side 35 seed 52 calls 969 | CB-LNS -61957.0 | Sub -61931.8 (CB-Sub -25.2) | Atobe -61666.9 qbsolv -61701.6 LNS -61572.6 UNC -61957.0 | 26s
+side 35 seed 53 calls 1246 | CB-LNS -67312.9 | Sub -67300.9 (CB-Sub -12.0) | Atobe -67091.3 qbsolv -66942.0 LNS -66741.9 UNC -67312.9 | 35s
+side 35 seed 54 calls 1001 | CB-LNS -66575.5 | Sub -66575.5 (CB-Sub -0.0) | Atobe -66104.1 qbsolv -66289.3 LNS -66055.0 UNC -66575.5 | 30s
+side 35 seed 55 calls 1254 | CB-LNS -63302.5 | Sub -63196.0 (CB-Sub -106.5) | Atobe -62929.9 qbsolv -62984.0 LNS -62743.4 UNC -63300.3 | 31s
+side 35 seed 56 calls 1120 | CB-LNS -62622.2 | Sub -62594.7 (CB-Sub -27.5) | Atobe -62498.5 qbsolv -62398.3 LNS -62102.4 UNC -62621.7 | 35s
+side 35 seed 57 calls 1060 | CB-LNS -62270.7 | Sub -62213.6 (CB-Sub -57.1) | Atobe -61918.7 qbsolv -61925.2 LNS -61910.6 UNC -62270.0 | 47s
+side 35 seed 58 calls 1015 | CB-LNS -61039.0 | Sub -60998.3 (CB-Sub -40.7) | Atobe -60978.2 qbsolv -60736.6 LNS -60291.1 UNC -61039.0 | 44s
+side 35 seed 59 calls 986 | CB-LNS -60677.2 | Sub -60594.1 (CB-Sub -83.1) | Atobe -60472.5 qbsolv -60280.5 LNS -60283.9 UNC -60671.6 | 38s
+side 35 seed 60 calls 1031 | CB-LNS -65927.0 | Sub -65784.5 (CB-Sub -142.5) | Atobe -65561.4 qbsolv -65518.0 LNS -65216.3 UNC -65927.0 | 53s
+side 35 seed 61 calls 989 | CB-LNS -63448.4 | Sub -63325.3 (CB-Sub -123.1) | Atobe -63240.3 qbsolv -63288.7 LNS -63095.2 UNC -63448.4 | 49s
+side 25 seed 52 calls 645 | CB-LNS -32161.1 | Sub -32160.7 (CB-Sub -0.3) | Atobe -32124.1 qbsolv -32161.1 LNS -32114.9 UNC -32161.1 | 24s
+side 25 seed 53 calls 845 | CB-LNS -34690.8 | Sub -34690.8 (CB-Sub +0.0) | Atobe -34690.8 qbsolv -34661.6 LNS -34651.2 UNC -34690.8 | 38s
+side 25 seed 54 calls 1029 | CB-LNS -31361.4 | Sub -31361.4 (CB-Sub -0.0) | Atobe -31303.7 qbsolv -31307.1 LNS -31233.8 UNC -31361.4 | 45s
+side 25 seed 55 calls 2639 | CB-LNS -33008.0 | Sub -33008.0 (CB-Sub -0.0) | Atobe -33008.0 qbsolv -33008.0 LNS -32952.0 UNC -33008.0 | 101s
+side 25 seed 56 calls 914 | CB-LNS -29162.4 | Sub -29151.8 (CB-Sub -10.6) | Atobe -29106.9 qbsolv -29077.9 LNS -28975.0 UNC -29162.4 | 30s
+side 25 seed 57 calls 701 | CB-LNS -31163.6 | Sub -31163.6 (CB-Sub +0.0) | Atobe -31052.3 qbsolv -31143.9 LNS -31029.9 UNC -31163.6 | 21s
+side 25 seed 58 calls 870 | CB-LNS -30324.4 | Sub -30324.4 (CB-Sub -0.0) | Atobe -30187.8 qbsolv -30215.6 LNS -30122.3 UNC -30324.4 | 26s
+side 25 seed 59 calls 1669 | CB-LNS -31053.8 | Sub -31051.4 (CB-Sub -2.4) | Atobe -31052.6 qbsolv -31035.8 LNS -30915.9 UNC -31053.8 | 50s
+side 25 seed 60 calls 1613 | CB-LNS -31695.0 | Sub -31684.1 (CB-Sub -10.9) | Atobe -31684.1 qbsolv -31683.7 LNS -31590.2 UNC -31695.0 | 84s
+side 25 seed 61 calls 717 | CB-LNS -34221.3 | Sub -34221.3 (CB-Sub -0.0) | Atobe -34221.3 qbsolv -34214.7 LNS -34147.9 UNC -34221.3 | 35s

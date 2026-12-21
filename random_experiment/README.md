@@ -1,4 +1,4 @@
-# Random-graph degree sweep (Table III)
+# Random-graph degree sweep (Table 6)
 
 ## Setting
 
@@ -21,14 +21,14 @@ admits.
 |---|---|
 | `run_random.py` | Runs Sub, LNS, qbsolv, UNC on the same instances; one NDJSON record per (instance, degree, sub-solver). |
 | `summarize_random.py` | Win rate, mean improvement, paired Wilcoxon p, mean `sep/n` per degree. |
-| `results_random_sa.ndjson` | The 110 records behind Table III. |
+| `results_random_sa.ndjson` | The 110 records behind Table 6. |
 
 `summarize_random.py` reports Sub as the better of the conditioning result and the
 best pool member (both are stored in every record; no extra sub-solver call).
 `--raw` shows the conditioning result alone. The two differ only at average degree
 8 and above, where they change the size of the loss but no win count.
 
-Table III reports the improvement of the mean energies,
+Table 6 reports the improvement of the mean energies,
 `100·(mean(baseline) − mean(Sub)) / |mean(baseline)|`; `summarize_random.py`
 prints the mean of per-instance improvements, which agrees to within 0.03
 percentage points.
@@ -36,7 +36,7 @@ percentage points.
 ## Commands
 
 ```bash
-python summarize_random.py results_random_sa.ndjson                 # Table III
+python summarize_random.py results_random_sa.ndjson --raw           # Table 6 (conditioning result, as in the paper)
 python run_random.py --subsolvers sa                                # full re-run
 python run_random.py --degrees 2 --seeds 42 --subsolvers sa         # quick check
 ```

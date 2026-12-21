@@ -1,4 +1,4 @@
-# King's-graph experiments (Table I and Table II)
+# King's-graph experiments (Tables 1, 2, 4, 5, 8 and S1 Table)
 
 ## Setting
 
@@ -24,17 +24,17 @@ and `TabuSampler` (tabu).
 | File | Contents |
 |---|---|
 | `run_kings.py` | Runs Sub, LNS, UNC, Atobe, qbsolv on the same instances; one NDJSON record per (instance, size, sub-solver). |
-| `summarize_kings.py` | Win rates, mean improvement, paired Wilcoxon p; reproduces Table I. |
-| `results_atobefixed.ndjson` | The 60 records behind Table I. |
-| `run_ablation.py` | Re-runs only Sub with `r_max ∈ {0, 4, 8, 12}` (SA), same seeds; `r_max = 12` reproduces Table I's Sub exactly. |
-| `summarize_ablation.py` | Mean energy and calls per `r_max`; reproduces Table II. |
-| `results_ablation.ndjson` | The 120 records behind Table II. |
+| `summarize_kings.py` | Win rates, mean improvement, paired Wilcoxon p; reproduces Table 1 (SA rows) and S1 Table (Tabu rows). |
+| `results_atobefixed.ndjson` | The 60 records behind Table 1 and S1 Table. |
+| `run_ablation.py` | Re-runs only Sub with `r_max ∈ {0, 4, 8, 12}` (SA), same seeds; `r_max = 12` reproduces Table 1's Sub exactly. |
+| `summarize_ablation.py` | Mean energy and calls per `r_max`; reproduces Table 4. |
+| `results_ablation.ndjson` | The 120 records behind Table 4. |
 
 ## Commands
 
 ```bash
-python summarize_kings.py results_atobefixed.ndjson                      # Table I
-python summarize_ablation.py results_ablation.ndjson results_atobefixed.ndjson   # Table II
+python summarize_kings.py results_atobefixed.ndjson                      # Table 1, S1 Table
+python summarize_ablation.py results_ablation.ndjson results_atobefixed.ndjson   # Table 4
 
 python run_kings.py --seeds 52 53 54 55 56 57 58 59 60 61               # full re-run (both sub-solvers)
 python run_kings.py --sides 25 --seeds 52 --subsolvers sa               # quick check (~1 min)

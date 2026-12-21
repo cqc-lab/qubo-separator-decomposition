@@ -92,7 +92,7 @@ def main():
     print("=" * 100)
     print("LNS = budgeted local search | qbsolv = impact-based decomposition | "
           "Atobe = competitor cutting | UNC = whole-graph (time-matched) | "
-          "Full = pool best (budget-violating reference)")
+          "Full = best pool solution")
 
 
 if __name__ == "__main__":

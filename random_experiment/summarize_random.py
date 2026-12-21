@@ -20,7 +20,7 @@ try:
 except Exception:
     wilcoxon = None
 
-BASELINES = ["LNS", "qbsolv", "UNC"]  # multi6 dropped (unfaithful reproduction; [6] cited instead)
+BASELINES = ["LNS", "qbsolv", "UNC"]  # the multi-instance method is not reproduced (see run_random.py)
 
 
 def load(path):

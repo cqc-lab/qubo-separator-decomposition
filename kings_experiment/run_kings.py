@@ -95,11 +95,11 @@ def run_one(n_side, inst_seed, tabu):
                                   base_seed=algo_seed * 100000 + 80000)
         e_qb, _ = aq.qbsolv_solve(Q, B, sp_q, target_calls, seed=algo_seed)
 
-    # The multi-instances method [6] is NOT reproduced here. A faithful [6] cannot
-    # be pinned down without the authors' code (our reproduction either never
-    # collapses or collapses earlier than the paper's reported curve). [6]'s known
-    # large-scale collapse is cited from Atobe et al. (Table I/II) instead; the
-    # head-to-head compares the methods we can reproduce faithfully.
+    # Atobe et al.'s multiple-solution-instances method (IEEE Trans Comput 2022) is NOT reproduced here.
+    # A faithful reproduction cannot be pinned down without the authors' code (our
+    # attempts either never collapse or collapse earlier than the reported curve), so
+    # its known large-scale collapse is cited instead; the head-to-head compares the
+    # methods we can reproduce faithfully.
     return dict(
         inst_seed=inst_seed, n=n, side=n_side,
         subsolver=("tabu" if tabu else "sa"),

@@ -74,3 +74,8 @@ reproduced all 30 SA records of Table 1 exactly (Sub, LNS, qbsolv-style and Atob
 energies). The Tabu sub-solver stops on a time limit, so its results depend on machine
 load: in the same re-run, part of which shared the CPU with other jobs, 26 of the 30 Tabu
 Sub energies were identical.
+
+## License
+
+MIT (see `LICENSE`). The G-set and DIMACS instances are not redistributed; they remain
+under the terms of their original sources.

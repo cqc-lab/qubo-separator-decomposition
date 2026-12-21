@@ -71,7 +71,8 @@ def run_one(n, degree, ratio, seed, tabu):
                               max_free=MAX_FREE, max_calls=500000, force_fix=False,
                               pool_mode="budgeted", pool_budget=budget,
                               lns_baseline=True, unconstrained_baseline=True,
-                              seed=algo_seed)
+                              seed=algo_seed,
+                              pool_best_safeguard=False)
             tc = stats["sub_calls_total"]
             Q = _load_qubo_matrix(
                 os.path.join(HERE, "graph", name, "%s_originGraph.txt" % name), n)

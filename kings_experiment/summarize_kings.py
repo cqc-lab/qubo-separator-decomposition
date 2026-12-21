@@ -49,6 +49,7 @@ def wilcox_p(sub, base):
     if wilcoxon is None or len(sub) < 6:
         return None
     diff = [b - s for s, b in zip(sub, base)]     # > 0 means Sub is better (lower)
+    diff = [0.0 if abs(d) < 1e-6 else d for d in diff]   # float noise counts as a draw
     if all(d == 0 for d in diff):
         return None
     try:

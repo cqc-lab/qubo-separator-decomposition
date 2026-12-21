@@ -60,11 +60,14 @@ repository root unless stated otherwise.
 | Table 7 and S2 Table | `python benchmark_experiment/summarize_bench.py --results-dir results --raw` | `cd benchmark_experiment && python run_bench.py ...` (see its README) |
 | S3 Table | `python benchmark_experiment/summarize_bench.py --results-dir results_hybrid` | `cd benchmark_experiment && python run_bench.py --pool-mode hybrid --results-dir results_hybrid --instances ...` |
 | Table 8 | `python kings_experiment/summarize_timing.py` | `cd kings_experiment && python run_timing.py` |
-| Table 9 | `qpu_experiment/qpu_results.json`, `qpu_experiment/qpu_wholegraph.json` (see that folder's README) | `cd qpu_experiment && python qpu_validation.py ...` (needs QPU access) |
+| Table 9 | energies: `qpu_experiment/qpu_results.json`, `qpu_experiment/qpu_wholegraph.json`; pool-best values: `qpu_experiment/README.md`. Qubit counts per piece come from `qpu_validation.py --decomp-embed-probe` (needs Leap access, no QPU time); that output is not stored. The pool and classical reference use the Tabu sampler. | `cd qpu_experiment && python qpu_validation.py ...` (needs QPU access) |
 | Pool disagreement | `kings_experiment/pool_probe.ndjson` (King's and random graphs); field `pool_disagreement` in `benchmark_experiment/results_hybrid/*/results.ndjson` | `cd kings_experiment && python check_pool_probe.py --kings --random` |
 
 `--raw` reports Sub's conditioning result as defined in the paper; without it the summary
-scripts report the better of the conditioning result and the best pool solution.
+scripts report the better of the conditioning result and the best pool solution. The core
+solver's `pool_best_safeguard` option (default on) returns that better value; the run scripts
+whose records are used in Tables 1–6 and 8 switch it off, so their records store the raw
+conditioning result.
 
 Every run is seeded (instance seed + algorithm seed derived from it), so a re-run
 reproduces the stored records exactly on the same software versions. The experiments were

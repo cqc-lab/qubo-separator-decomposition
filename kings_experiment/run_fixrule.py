@@ -117,7 +117,8 @@ def main():
                                            force_fix=False, pool_mode="budgeted",
                                            pool_budget=B, lns_baseline=False,
                                            unconstrained_baseline=False,
-                                           seed=1000 + inst_seed)
+                                           seed=1000 + inst_seed,
+                                           pool_best_safeguard=False)
                     finally:
                         cg.select_fixed_by_budget = _ORIG
                     rec = dict(inst_seed=inst_seed, n=n_side * n_side, side=n_side,

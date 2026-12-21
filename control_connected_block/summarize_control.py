@@ -4,7 +4,7 @@
     python control_connected_block/summarize_control.py [results_connected_block.ndjson]
 
 W/D/L are counted from the control's side (lower energy is better); p is a one-sided
-Wilcoxon signed-rank test (SciPy defaults, zero differences discarded)."""
+Wilcoxon signed-rank test on the non-draw pairs (differences below 1e-6 count as draws)."""
 import json
 import os
 import sys
@@ -27,11 +27,12 @@ def wdl(a, b, tol=1e-6):
     return "%d/%d/%d" % (w, len(a) - w - l, l)
 
 
-def p_less(a, b):
-    try:
-        return wilcoxon(a, b, alternative="less").pvalue
-    except ValueError:                          # all differences zero
+def p_less(a, b, tol=1e-6):
+    d = np.asarray(a) - np.asarray(b)
+    d = d[np.abs(d) >= tol]                     # differences below tol are draws (float noise)
+    if d.size == 0:
         return float("nan")
+    return wilcoxon(d, alternative="less").pvalue   # exact distribution for small samples
 
 
 print("n      k   control      Sub          UNC          | ctrl vs Sub  p       | ctrl vs UNC  p       | calls")

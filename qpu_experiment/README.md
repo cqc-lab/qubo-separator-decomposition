@@ -1,4 +1,4 @@
-# QPU experiment (Table 9)
+# QPU experiment (S7 Table)
 
 Runs the proposed pipeline on a live D-Wave Advantage QPU (`Advantage_system6`,
 5612 working qubits, Pegasus topology) and compares it with annealing the whole
@@ -39,7 +39,7 @@ export DWAVE_API_TOKEN=...                      # never hard-code the token
 
 python qpu_validation.py --dry --sizes 25       # classical dry run of the whole pipeline, 0 QPU time
 python qpu_validation.py --pilot                # smallest instance on the QPU, then stop
-python qpu_validation.py --sizes 25,30,35,40,45,50 --repeats 3 --resume          # decomposition on the QPU (Table 9)
+python qpu_validation.py --sizes 25,30,35,40,45,50 --repeats 3 --resume          # decomposition on the QPU (S7 Table)
 python qpu_validation.py --whole-graph --sizes 25,30,35,40,45,50 --embed-seeds 20 --phase1-timeout 600   # whole graph
 python qpu_validation.py --decomp-embed-probe --sizes 25,30,35,40,45,50   # qubits per call / chain length of the pieces (no QPU time)
 ```
@@ -50,7 +50,7 @@ lengths `L`.
 
 ## Same-instance classical references
 
-Energies on the seed-52 instances used for Table 9: best energy of the classical
+Energies on the seed-52 instances used for S7 Table: best energy of the classical
 pool (off-QPU, Tabu, `num_reads=10`) / the same conditioning step run with the
 classical Tabu sub-solver instead of the QPU (`classical_energy` in the JSON files) /
 QPU-conditioned result (mean over repeats) / whole-graph anneal.

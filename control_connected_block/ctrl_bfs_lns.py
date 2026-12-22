@@ -1,4 +1,4 @@
-# Connected-block LNS control (Table 3 of the paper).
+# Connected-block LNS on the King's graphs (Table 1 of the paper).
 # Single-trajectory LNS with CONNECTED (breadth-first-grown) blocks of <= B variables, the same
 # sub-solver settings as Sub (SA, 10 reads per call), and a call budget equal to Sub's stored call
 # count on each King's instance (kings_experiment/results_atobefixed.ndjson).

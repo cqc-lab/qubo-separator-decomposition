@@ -1,4 +1,4 @@
-# King's-graph experiments (Tables 1, 2, 4, 5, 8 and S1 Table)
+# King's-graph experiments (Table 1 and S1, S5, S6 Tables)
 
 ## Setting
 
@@ -10,8 +10,8 @@ separator variables, `num_reads = 10` per sub-solver call.
 
 | Method | Budget matching |
 |---|---|
-| **Sub** (proposed) | pool → multilevel separator → frequency fixing → conditioning |
-| **LNS** | same block local search as the pool, restarted until it has used Sub's total call count (pool + conditioning) |
+| **Sub** (SepCond in the paper) | pool → multilevel separator → frequency fixing → conditioning |
+| **LNS** (RB-LNS in the paper) | same block local search as the pool, restarted until it has used Sub's total call count (pool + conditioning) |
 | **qbsolv** | impact-ordered sub-QUBO tiling, run until it has used Sub's call count |
 | **Atobe** | reimplementation of Atobe et al. (MWSCAS 2024), run until it has used Sub's call count |
 | **UNC** | the block's sub-solver on the whole graph (ignores `B`), re-run for Sub's wall-clock time |
@@ -24,17 +24,17 @@ and `TabuSampler` (tabu).
 | File | Contents |
 |---|---|
 | `run_kings.py` | Runs Sub, LNS, UNC, Atobe, qbsolv on the same instances; one NDJSON record per (instance, size, sub-solver). |
-| `summarize_kings.py` | Win rates, mean improvement, paired Wilcoxon p; reproduces Table 1 (SA rows) and S1 Table (Tabu rows). |
+| `summarize_kings.py` | Win rates, mean improvement, paired Wilcoxon p; the SA rows are the columns of Table 1 other than CB-LNS, the Tabu rows are S1 Table. |
 | `results_atobefixed.ndjson` | The 60 records behind Table 1 and S1 Table. |
 | `run_ablation.py` | Re-runs only Sub with `r_max ∈ {0, 4, 8, 12}` (SA), same seeds; `r_max = 12` reproduces Table 1's Sub exactly. |
-| `summarize_ablation.py` | Mean energy and calls per `r_max`; reproduces Table 4. |
-| `results_ablation.ndjson` | The 120 records behind Table 4. |
+| `summarize_ablation.py` | Mean energy and calls per `r_max`; first part of S5 Table. |
+| `results_ablation.ndjson` | The 120 records behind the first part of S5 Table. |
 
 ## Commands
 
 ```bash
-python summarize_kings.py results_atobefixed.ndjson                      # Table 1, S1 Table
-python summarize_ablation.py results_ablation.ndjson results_atobefixed.ndjson   # Table 4
+python summarize_kings.py results_atobefixed.ndjson                      # Table 1 (without CB-LNS), S1 Table
+python summarize_ablation.py results_ablation.ndjson results_atobefixed.ndjson   # S5 Table
 
 python run_kings.py --seeds 52 53 54 55 56 57 58 59 60 61               # full re-run (both sub-solvers)
 python run_kings.py --sides 25 --seeds 52 --subsolvers sa               # quick check (~1 min)
@@ -53,9 +53,9 @@ All use the instances, seeds and settings above (seeds 52–61).
 
 | File | Contents |
 |---|---|
-| `run_timing.py`, `summarize_timing.py`, `results_timing/` | Per-stage wall-clock breakdown (pool, separator, conditioning; baselines call-matched). `results_timing/CLEAN_BOUNDARY.txt` states which records were measured on an idle machine; the summary uses only those by default (`--all` for every record). |
-| `run_timematched.py`, `summarize_timematched.py`, `results_timematched/` | Wall-clock control (SA): LNS, qbsolv and Atobe are rerun with 1.5× the calls Sub used, which exceeds every measured Sub/baseline wall-clock ratio. `--factor 1.0` reproduces the call-matched energies exactly. |
-| `run_fixrule.py`, `summarize_fixrule.py`, `results_fixrule/` | Fixing-rule ablation (SA): the paper rule (most confident variables, majority value) against random choice, least-confident choice, and best-pool-solution values, on the same pool and separator. |
+| `run_timing.py`, `summarize_timing.py`, `results_timing/` | S6 Table, second part. Per-stage wall-clock breakdown (pool, separator, conditioning; baselines call-matched). `results_timing/CLEAN_BOUNDARY.txt` states which records were measured on an idle machine; the summary uses only those by default (`--all` for every record). |
+| `run_timematched.py`, `summarize_timematched.py`, `results_timematched/` | S6 Table, first part. Wall-clock control (SA): LNS, qbsolv and Atobe are rerun with 1.5× the calls Sub used, which exceeds every measured Sub/baseline wall-clock ratio. `--factor 1.0` reproduces the call-matched energies exactly. |
+| `run_fixrule.py`, `summarize_fixrule.py`, `results_fixrule/` | S5 Table, second part. Fixing-rule ablation (SA): the paper rule (most confident variables, majority value) against random choice, least-confident choice, and best-pool-solution values, on the same pool and separator. |
 | `check_pool_probe.py`, `pool_probe.ndjson` | Replays only the 4 probe restarts of the hybrid pool (see `benchmark_experiment/README.md`) on the King's instances (SA and Tabu) and the random-graph instances, and records their disagreement. Every instance stays below the 0.25 threshold, so the hybrid pool reduces to the restart pool on these experiments and the stored records are unchanged. |
 
 ```bash

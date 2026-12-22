@@ -1,6 +1,6 @@
 # Public benchmark instances
 
-Head-to-head of **Sub**, **LNS**, **qbsolv** (both call-matched to Sub) and **UNC**
+Head-to-head of **Sub** (SepCond in the paper), **LNS** (RB-LNS in the paper), **qbsolv** (both call-matched to Sub) and **UNC**
 (whole graph, wall-clock-matched) on fixed public instances, with the settings of
 the King's and random-graph experiments: `B = 150`, pool budget of 20 restarts,
 10 pool members kept, `r_max = 12`, 10 reads per sub-solver call, SA sub-solver.
